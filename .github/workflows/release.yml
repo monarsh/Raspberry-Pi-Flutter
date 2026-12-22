@@ -1,23 +1,35 @@
-# Build, test and publish the image for each version tag.
-# A tag with a hyphen (v1.0.0-beta.1) is a pre-release.
+# Build, test, tag and publish the image when VERSION on main has no tag yet.
+# A version with a hyphen (1.0.0-beta.1) is a pre-release.
 name: release
 on:
   push:
-    tags: ['v*']
-  workflow_dispatch:
+    branches: [main]
 permissions:
   contents: write
 concurrency:
   group: release-${{ github.ref }}
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.read.outputs.tag }}
+      new: ${{ steps.read.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: |
+          tag=v$(cat VERSION)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          found=$(git ls-remote --tags origin "refs/tags/$tag")
+          if [ -z "$found" ]; then echo "new=true"; else echo "new=false"; fi >> "$GITHUB_OUTPUT"
+          grep -q "^## $tag " releases.md
   image:
+    needs: version
+    if: needs.version.outputs.new == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-      - name: Compare the tag and the VERSION file
-        if: github.ref_type == 'tag'
-        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
       - name: Install tools
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
@@ -43,14 +55,14 @@ jobs:
           path: logs
           retention-days: 14
       - name: Publish the release
-        if: github.ref_type == 'tag'
         env:
+          TAG: ${{ needs.version.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
           flag=--latest
-          case "$GITHUB_REF_NAME" in *-*) flag=--prerelease ;; esac
+          case "$TAG" in *-*) flag=--prerelease ;; esac
           # Use the section of this version from releases.md.
-          awk -v h="## $GITHUB_REF_NAME" 'index($0,h)==1{p=1;next} /^## /{p=0} p' releases.md > notes.md
+          awk -v h="## $TAG" 'index($0,h" ")==1{p=1;next} /^## /{p=0} p' releases.md > notes.md
           test -s notes.md
-          gh release create "$GITHUB_REF_NAME" out/*.img.xz out/*.sha256 \
-            --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md "$flag"
+          gh release create "$TAG" out/*.img.xz out/*.sha256 \
+            --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md "$flag"

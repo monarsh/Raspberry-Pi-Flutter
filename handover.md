@@ -19,9 +19,10 @@
 1. Change `VERSION`, for example to `1.0.0-beta.2`.
 2. Add a `## vVERSION (date)` section to `releases.md`. The workflow uses it as release notes.
 3. Update this file. Commit and push to `main`.
-4. Push the tag `vVERSION`. `.github/workflows/release.yml` builds, tests and publishes the image.
+4. `.github/workflows/release.yml` builds and tests the image. Then it creates the tag and the release.
 
-A tag with a hyphen becomes a pre-release. A tag without a hyphen becomes the latest production release.
+The workflow does nothing if the tag of `VERSION` exists. Claude cloud sessions cannot push tags, so the workflow makes them.
+A version with a hyphen becomes a pre-release. A version without a hyphen becomes the latest production release.
 
 ## Files
 
