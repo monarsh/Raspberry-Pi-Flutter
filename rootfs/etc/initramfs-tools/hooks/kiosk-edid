@@ -1,0 +1,6 @@
+#!/bin/sh
+# An initramfs rebuilt on the Pi can load the display driver early.
+# The driver then needs the EDID file in the initramfs.
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+copy_file firmware /lib/firmware/edid/1024x600.bin

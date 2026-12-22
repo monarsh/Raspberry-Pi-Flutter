@@ -1,0 +1,56 @@
+# Build, test and publish the image for each version tag.
+# A tag with a hyphen (v1.0.0-beta.1) is a pre-release.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the tag and the VERSION file
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+      - name: Install tools
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends qemu-user-static binfmt-support \
+            qemu-system-arm xz-utils parted e2fsprogs mtools zerofree socat unzip file
+      - name: Build
+        run: sudo ./build.sh
+      - name: Check the image contents
+        run: sudo tests/check_image.sh out/*.img
+      - name: Boot test
+        run: sudo tests/boot_qemu.sh "$(ls out/*.img)" boot-test 900
+      - name: Keep the boot test results
+        if: always()
+        run: |
+          mkdir -p logs && cp boot-test/*.log logs/ 2>/dev/null || true
+          last=$(ls boot-test/frame-*.ppm 2>/dev/null | tail -1)
+          [ -z "$last" ] || cp "$last" logs/last-frame.ppm
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: boot-test
+          path: logs
+          retention-days: 14
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flag=--latest
+          case "$GITHUB_REF_NAME" in *-*) flag=--prerelease ;; esac
+          # Use the section of this version from releases.md.
+          awk -v h="## $GITHUB_REF_NAME" 'index($0,h)==1{p=1;next} /^## /{p=0} p' releases.md > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" out/*.img.xz out/*.sha256 \
+            --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md "$flag"

@@ -1,0 +1,12 @@
+# Chito.Electronics I2CTouch USB HID touchscreen.
+# Keep the USB controller awake.
+ACTION=="add", SUBSYSTEM=="usb", ATTR{manufacturer}=="Chito*", TEST=="power/control", ATTR{power/control}="on"
+
+# Force the touchscreen class if udev reports a touch node as a touchpad or tablet.
+ACTION=="remove", GOTO="chito_end"
+SUBSYSTEM!="input", GOTO="chito_end"
+KERNEL!="event*", GOTO="chito_end"
+ATTRS{name}!="*Chito*|*I2CTouch*", GOTO="chito_end"
+ENV{ID_INPUT_TOUCHPAD}=="1", ENV{ID_INPUT_TOUCHSCREEN}="1", ENV{ID_INPUT_TOUCHPAD}="", ENV{ID_INPUT_MOUSE}=""
+ENV{ID_INPUT_TABLET}=="1", ENV{ID_INPUT_TOUCHSCREEN}="1", ENV{ID_INPUT_TABLET}="", ENV{ID_INPUT_MOUSE}=""
+LABEL="chito_end"

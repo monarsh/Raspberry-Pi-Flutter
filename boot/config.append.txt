@@ -1,0 +1,8 @@
+
+# --- Flutter kiosk ---
+[all]
+# No rainbow splash screen.
+disable_splash=1
+# No undervoltage or temperature warning symbols.
+avoid_warnings=1
+boot_delay=0

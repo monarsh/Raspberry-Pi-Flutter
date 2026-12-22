@@ -1,0 +1,15 @@
+#cloud-config
+# First-boot settings. Edit this file before the first boot.
+# The image has no password and SSH is off until you change this file.
+#
+# To enable login, remove the "# " prefix below and set your own values.
+# hostname: flutter-pi
+# users:
+#   - name: admin
+#     groups: [adm, sudo, video, render, input, netdev]
+#     shell: /bin/bash
+#     sudo: "ALL=(ALL) NOPASSWD:ALL"
+#     ssh_authorized_keys:
+#       - ssh-ed25519 REPLACE_WITH_YOUR_PUBLIC_KEY
+# runcmd:
+#   - [systemctl, enable, --now, ssh]

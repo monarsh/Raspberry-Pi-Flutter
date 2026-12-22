@@ -1,0 +1,29 @@
+[Unit]
+Description=Flutter kiosk on HDMI
+# Start before cloud-init and the network. They delay sysinit.target.
+DefaultDependencies=no
+Wants=seatd.service
+After=seatd.service local-fs.target systemd-tmpfiles-setup.service systemd-udev-trigger.service
+Conflicts=shutdown.target
+Before=shutdown.target
+StartLimitIntervalSec=0
+
+[Service]
+User=kiosk
+Group=kiosk
+WorkingDirectory=/opt/flutter-app
+RuntimeDirectory=kiosk
+RuntimeDirectoryMode=0700
+Environment=HOME=/var/lib/kiosk
+Environment=XDG_RUNTIME_DIR=/run/kiosk
+Environment=LIBSEAT_BACKEND=seatd
+Environment=XCURSOR_THEME=blank XCURSOR_SIZE=24
+Environment=GDK_BACKEND=wayland GDK_GL=gles NO_AT_BRIDGE=1
+ExecStart=/usr/bin/cage -d -m last -- /opt/flutter-app/app
+Restart=always
+RestartSec=1
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
