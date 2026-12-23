@@ -1,0 +1,18 @@
+config netbird 'main'
+	option enabled '0'
+	option management_url 'https://api.netbird.io:443'
+	# Leave empty to log in with SSO in LuCI or with "logread -e netbird".
+	option setup_key ''
+	# Leave empty to use the system hostname.
+	option hostname ''
+	option port '51820'
+	option mtu '1280'
+	option log_level 'info'
+	# Use the routes that other peers announce.
+	option client_routes '1'
+	# Let this router announce its networks as a routing peer.
+	option server_routes '1'
+	# Let NetBird rewrite the router's /etc/resolv.conf.
+	option dns '0'
+	option block_inbound '0'
+	option ssh '0'

@@ -1,0 +1,18 @@
+{
+	"admin/vpn/netbird": {
+		"title": "NetBird",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "netbird/netbird"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-netbird"
+			],
+			"uci": {
+				"netbird": true
+			}
+		}
+	}
+}

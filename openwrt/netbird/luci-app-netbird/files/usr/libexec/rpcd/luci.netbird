@@ -1,0 +1,80 @@
+#!/bin/sh
+
+. /lib/functions.sh
+. /usr/share/libubox/jshn.sh
+
+LOG=/var/run/netbird/up.log
+SOCK=/var/run/netbird.sock
+
+helper_running() {
+	ubus -S call service list '{"name":"netbird"}' |
+		jsonfilter -q -e '@.netbird.instances.up.running' | grep -qx true
+}
+
+stop_helper() {
+	ubus call service delete '{"name":"netbird","instance":"up"}' 2>/dev/null
+}
+
+result() { # exit-code output
+	json_init
+	json_add_boolean success "$(($1 == 0))"
+	[ "$1" = 0 ] || json_add_string error "$2"
+	json_dump
+}
+
+status() {
+	local json= enabled url= code= error=
+
+	config_load netbird
+	config_get_bool enabled main enabled 0
+	[ -S "$SOCK" ] && json=$(/usr/bin/netbird status --json 2>/dev/null)
+	case "$json" in "{"*) ;; *) json=null ;; esac
+
+	json_init
+	json_add_boolean enabled "$enabled"
+	if helper_running; then
+		json_add_boolean busy 1
+		if grep -q 'Use this URL to log in' "$LOG" 2>/dev/null; then
+			url=$(grep -o 'https\{0,1\}://[^ ]*' "$LOG" | tail -n 1)
+			code=$(sed -n 's/.*enter the code \([^ ]*\) to authenticate.*/\1/p' "$LOG")
+		fi
+	else
+		json_add_boolean busy 0
+	fi
+	# The last line of the log says why the last attempt failed.
+	[ -s "$LOG" ] && [ -z "$url" ] && error=$(grep -v '^[[:space:]]*$' "$LOG" | tail -n 1)
+	json_add_string login_url "$url"
+	json_add_string login_code "$code"
+	json_add_string error "$error"
+	# Put the status of NetBird, which is JSON already, into the object.
+	printf '{"netbird":%s,%s\n' "$json" "$(json_dump | sed '1s/^{ *//')"
+}
+
+case "$1" in
+	list)
+		echo '{"status":{},"connect":{},"disconnect":{},"logout":{}}'
+	;;
+	call)
+		case "$2" in
+			status)
+				status
+			;;
+			connect)
+				out=$(/etc/init.d/netbird restart 2>&1)
+				result $? "$out"
+			;;
+			disconnect)
+				stop_helper
+				rm -f "$LOG"
+				out=$(/usr/bin/netbird down 2>&1)
+				result $? "$out"
+			;;
+			logout)
+				stop_helper
+				rm -f "$LOG"
+				out=$(/usr/bin/netbird deregister 2>&1)
+				result $? "$out"
+			;;
+		esac
+	;;
+esac

@@ -1,0 +1,29 @@
+#!/bin/sh
+# Add a "netbird" firewall zone, once. The zone lets the LAN reach NetBird.
+# Traffic from NetBird is accepted by the access rules that NetBird itself puts
+# in front of this zone, so the zone rejects the rest.
+
+if ! uci -q get firewall.netbird >/dev/null; then
+	uci -q batch <<-UCI
+		set firewall.netbird=zone
+		set firewall.netbird.name='netbird'
+		add_list firewall.netbird.device='wt0'
+		set firewall.netbird.input='REJECT'
+		set firewall.netbird.output='ACCEPT'
+		set firewall.netbird.forward='REJECT'
+		set firewall.netbird.masq='1'
+		set firewall.netbird.mtu_fix='1'
+		set firewall.netbird_lan=forwarding
+		set firewall.netbird_lan.src='lan'
+		set firewall.netbird_lan.dest='netbird'
+	UCI
+fi
+
+uci -q batch <<-UCI
+	set firewall.netbird_restore=include
+	set firewall.netbird_restore.path='/usr/libexec/netbird/firewall'
+	set firewall.netbird_restore.reload='0'
+	commit firewall
+UCI
+
+exit 0

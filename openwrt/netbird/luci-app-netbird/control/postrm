@@ -1,0 +1,6 @@
+#!/bin/sh
+[ -n "${IPKG_INSTROOT}" ] || {
+	rm -rf /tmp/luci-indexcache /tmp/luci-modulecache/
+	/etc/init.d/rpcd reload
+}
+exit 0

@@ -5,6 +5,7 @@
 - Version: `1.0.0-beta.1` (see `VERSION`). It is a pre-release.
 - Production release: none. Make one only when the owner asks for it.
 - Open item: test the image on a real Pi with the 1024x600 display and the Chito touchscreen.
+- Open item: test the OpenWrt NetBird packages on a real router. The release workflow does not build them.
 
 ## Owner rules
 
@@ -34,6 +35,7 @@ A version with a hyphen becomes a pre-release. A version without a hyphen become
 | `rootfs/` | Files copied into the image: service, udev, modprobe, GTK. |
 | `tools/` | Make the 1024x600 EDID and the transparent cursor. |
 | `app/` | Demo Flutter application. Keep `app/linux` when you replace the application. |
+| `openwrt/netbird/` | NetBird and LuCI packages for OpenWrt 21.02. Independent of the Pi image. See its `README.md`. |
 | `tests/check_image.sh` | Checks the image contents. |
 | `tests/boot_qemu.sh` | Boots a copy, records the screen, and sends two-finger touch. |
 
