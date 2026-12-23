@@ -36,6 +36,7 @@ A version with a hyphen becomes a pre-release. A version without a hyphen become
 | `app/` | Demo Flutter application. Keep `app/linux` when you replace the application. |
 | `tests/check_image.sh` | Checks the image contents. |
 | `tests/boot_qemu.sh` | Boots a copy, records the screen, and sends two-finger touch. |
+| `openwrt/` | NetBird and LuCI packages for OpenWrt 19.07.5. Not a part of the image or its releases. See `openwrt/README.md`. |
 
 ## Design decisions
 

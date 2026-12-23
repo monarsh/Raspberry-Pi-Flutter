@@ -1,0 +1,145 @@
+#!/bin/sh
+# Connects UCI and LuCI to the NetBird command line.
+
+. /lib/functions.sh
+
+RUN=/var/run/netbird
+SOCK=/var/run/netbird.sock
+APPLIED=/etc/netbird/.applied
+UP_PID=$RUN/up.pid
+UP_LOG=$RUN/up.log
+UP_KEY=$RUN/setup.key
+
+load() {
+	config_load netbird
+	config_get URL main management_url https://api.netbird.io:443
+	config_get NAME main hostname
+	config_get PORT main wireguard_port 51820
+	config_get_bool NO_DNS main disable_dns 1
+	config_get_bool NO_CLIENT_ROUTES main disable_client_routes 0
+	config_get_bool NO_SERVER_ROUTES main disable_server_routes 0
+	config_get_bool BLOCK_LAN main block_lan_access 0
+	config_get_bool LAN_ACCESS main lan_access 0
+}
+
+settings_hash() {
+	echo "$URL|$NAME|$PORT|$NO_DNS|$NO_CLIENT_ROUTES|$NO_SERVER_ROUTES|$BLOCK_LAN|$LAN_ACCESS" |
+		md5sum | cut -d' ' -f1
+}
+
+daemon_status() {
+	netbird status --json 2>/dev/null | jsonfilter -q -e '@.daemonStatus'
+}
+
+wait_daemon() {
+	local i=0
+	while [ $i -lt 60 ]; do
+		[ -S $SOCK ] && [ -n "$(daemon_status)" ] && return 0
+		sleep 1
+		i=$((i + 1))
+	done
+	return 1
+}
+
+up_running() {
+	local pid
+	pid=$(cat $UP_PID 2>/dev/null) && [ -n "$pid" ] || return 1
+	grep -q netbird "/proc/$pid/cmdline" 2>/dev/null
+}
+
+up_stop() {
+	up_running && kill "$(cat $UP_PID)" 2>/dev/null
+	rm -f $UP_PID
+}
+
+# Prints to a log that LuCI reads, because the log contains the sign-in link.
+up() {
+	local pid rc
+
+	mkdir -p $RUN
+	set -- up --no-browser \
+		--management-url "$URL" \
+		--wireguard-port "$PORT" \
+		--disable-dns="$(bool "$NO_DNS")" \
+		--disable-client-routes="$(bool "$NO_CLIENT_ROUTES")" \
+		--disable-server-routes="$(bool "$NO_SERVER_ROUTES")" \
+		--block-lan-access="$(bool "$BLOCK_LAN")"
+	[ -n "$NAME" ] && set -- "$@" --hostname "$NAME"
+	[ -s $UP_KEY ] && set -- "$@" --setup-key-file $UP_KEY
+
+	netbird "$@" >$UP_LOG 2>&1 &
+	pid=$!
+	echo $pid >$UP_PID
+	wait $pid
+	rc=$?
+	# A newer request can own these files now.
+	if [ "$(cat $UP_PID 2>/dev/null)" = "$pid" ]; then
+		rm -f $UP_KEY $UP_PID
+		[ $rc -eq 0 ] && settings_hash >$APPLIED
+	fi
+	return $rc
+}
+
+bool() {
+	[ "$1" = 1 ] && echo true || echo false
+}
+
+sync_firewall() {
+	local have=0
+	uci -q get firewall.netbird_lan >/dev/null && have=1
+	[ "$have" = "$LAN_ACCESS" ] && return 0
+	if [ "$LAN_ACCESS" = 1 ]; then
+		uci -q batch <<-EOF
+			set firewall.netbird_lan=forwarding
+			set firewall.netbird_lan.src='lan'
+			set firewall.netbird_lan.dest='netbird'
+		EOF
+	else
+		uci -q delete firewall.netbird_lan
+	fi
+	uci commit firewall
+	/etc/init.d/firewall reload >/dev/null 2>&1
+}
+
+load
+case "$1" in
+	settings-hash)
+		settings_hash
+		;;
+	apply)
+		sync_firewall
+		[ "$(cat $APPLIED 2>/dev/null)" = "$(settings_hash)" ] && exit 0
+		wait_daemon || exit 1
+		case "$(daemon_status)" in
+			# Not registered: the settings apply at the first connection.
+			NeedsLogin|LoginFailed|SessionExpired) exit 0 ;;
+			# The daemon reads new settings only while it is disconnected.
+			Connected|Connecting) netbird down >/dev/null 2>&1 ;;
+			# The user disconnected it.
+			Idle) exit 0 ;;
+		esac
+		up_stop
+		up
+		;;
+	connect)
+		up_stop
+		wait_daemon || { mkdir -p $RUN; echo "The NetBird service does not answer." >$UP_LOG; rm -f $UP_KEY; exit 1; }
+		[ "$(cat $APPLIED 2>/dev/null)" = "$(settings_hash)" ] || netbird down >/dev/null 2>&1
+		up
+		;;
+	disconnect)
+		up_stop
+		netbird down 2>&1
+		;;
+	logout)
+		up_stop
+		netbird logout 2>&1
+		;;
+	up-running)
+		up_running
+		;;
+	*)
+		echo "Usage: $0 apply|connect|disconnect|logout|settings-hash|up-running" >&2
+		exit 1
+		;;
+esac

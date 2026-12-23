@@ -1,0 +1,25 @@
+#!/bin/sh
+# The zone rejects by default: NetBird puts its own access rules above fw3, and
+# the zone keeps wt0 closed while those rules are absent.
+
+uci -q get firewall.netbird >/dev/null || uci -q batch <<-EOF
+	set firewall.netbird=zone
+	set firewall.netbird.name='netbird'
+	set firewall.netbird.device='wt0'
+	set firewall.netbird.input='REJECT'
+	set firewall.netbird.output='ACCEPT'
+	set firewall.netbird.forward='REJECT'
+	set firewall.netbird.masq='1'
+	set firewall.netbird.mtu_fix='1'
+EOF
+
+uci -q batch <<-EOF
+	set firewall.netbird_include=include
+	set firewall.netbird_include.type='script'
+	set firewall.netbird_include.path='/usr/libexec/netbird/firewall'
+	set firewall.netbird_include.reload='1'
+	commit firewall
+EOF
+
+/etc/init.d/firewall reload >/dev/null 2>&1
+exit 0

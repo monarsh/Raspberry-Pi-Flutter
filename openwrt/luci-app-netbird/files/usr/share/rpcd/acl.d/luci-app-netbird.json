@@ -1,0 +1,17 @@
+{
+	"luci-app-netbird": {
+		"description": "Grant access to the NetBird client",
+		"read": {
+			"ubus": {
+				"luci.netbird": [ "status" ]
+			},
+			"uci": [ "netbird" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.netbird": [ "connect", "disconnect", "logout" ]
+			},
+			"uci": [ "netbird" ]
+		}
+	}
+}
