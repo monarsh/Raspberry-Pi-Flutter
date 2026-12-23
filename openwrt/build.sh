@@ -13,6 +13,7 @@ set -euo pipefail
 VERSION=0.85.2
 SUM=h1:kbiQ85i7wPIbWm3FqvpRTrZfhL0JVSGP3cKl6D9Ivi0=
 RELEASE=2
+OPENWRT=19.07.5
 export SOURCE_DATE_EPOCH=1797514812
 
 cd "$(dirname "$0")"
@@ -126,9 +127,9 @@ while IFS='|' read -r settings archs; do
 			exit 0
 		EOF
 		chmod 755 "$dir/control/postrm"
-		pack "$dir" "$OUT/netbird_$VERSION-${RELEASE}_${arch}${SUFFIX}.ipk"
+		pack "$dir" "$OUT/netbird_$VERSION-${RELEASE}_openwrt-${OPENWRT}_${arch}${SUFFIX}.ipk"
 		rm -rf "$dir"
-		echo "Packed: netbird_$VERSION-${RELEASE}_${arch}${SUFFIX}.ipk"
+		echo "Packed: netbird_$VERSION-${RELEASE}_openwrt-${OPENWRT}_${arch}${SUFFIX}.ipk"
 	done
 done <<<"$TARGETS"
 
@@ -149,7 +150,7 @@ cat >>"$dir/control/postinst" <<-'EOF'
 	/etc/init.d/rpcd restart
 	exit 0
 EOF
-pack "$dir" "$OUT/luci-app-netbird_$VERSION-${RELEASE}_all.ipk"
+pack "$dir" "$OUT/luci-app-netbird_$VERSION-${RELEASE}_openwrt-${OPENWRT}_all.ipk"
 
 (cd "$OUT" && sha256sum ./*.ipk | sed 's# \./# #' >SHA256SUMS)
 ls -l "$OUT"

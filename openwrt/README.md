@@ -21,7 +21,7 @@ This directory builds two packages. They are independent of the Raspberry Pi ima
    opkg print-architecture
    ```
 
-2. Copy `netbird_*_ARCHITECTURE.ipk` and `luci-app-netbird_*_all.ipk` to `/tmp` on the router.
+2. Copy `netbird_*_openwrt-19.07.5_ARCHITECTURE.ipk` and `luci-app-netbird_*_all.ipk` to `/tmp` on the router.
 3. Install the packages. `opkg` downloads the dependencies.
 
    ```sh
