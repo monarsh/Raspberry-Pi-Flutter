@@ -11,7 +11,7 @@ This directory builds two packages. They are independent of the Raspberry Pi ima
 
 - Approximately 50 MB of free flash space (the program is 42 to 49 MB, or 16 MB compressed). Routers with 16 MB of flash need [extroot](https://openwrt.org/docs/guide-user/additional-software/extroot_configuration).
 - 128 MB of RAM or more is recommended. The client used approximately 65 MB in a test on x86-64.
-- An official 19.07.5 image. The kernel modules come from the OpenWrt server and must agree with the kernel.
+- An official 19.07.5 image, or the `_no-kmod` package (see below). The kernel modules come from the OpenWrt server and must agree with the kernel.
 
 ## Install
 
@@ -35,6 +35,18 @@ This directory builds two packages. They are independent of the Raspberry Pi ima
 4. Open **Services > NetBird**. Enter a setup key and select **Connect**. To sign in with a browser, leave the key empty.
 
 For a self-hosted server, set **Management server** and apply it before you connect.
+
+## NanoPi R2S and other custom firmware
+
+Official OpenWrt supports the NanoPi R2S from version 21.02. A 19.07.5 image for it is FriendlyWrt or another custom build, and the official kernel modules do not agree with its kernel.
+
+Use the `_no-kmod` package. It has no kernel module dependencies. FriendlyWrt 19.07.5 usually uses `aarch64_cortex-a53`; run `opkg print-architecture` to make sure.
+
+At each start, the service examines the netfilter parts of the kernel. If a part is missing, NetBird does WireGuard in userspace, which is slower. The LuCI status page shows the mode. Userspace mode needs `/dev/net/tun`.
+
+```bash
+openwrt/build.sh --no-kmod aarch64_cortex-a53 aarch64_generic
+```
 
 ## Behaviour
 

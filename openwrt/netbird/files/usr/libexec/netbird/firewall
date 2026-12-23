@@ -3,7 +3,8 @@
 # rules of NetBird, and only a restart of the daemon puts them back.
 
 [ -e /sys/class/net/wt0 ] || exit 0
-iptables -w -S INPUT 2>/dev/null | grep -q NETBIRD-ACL-INPUT && exit 0
+# The rules of the zone have a comment that starts with !fw3.
+iptables -w -S INPUT 2>/dev/null | grep -v '!fw3' | grep -q -- '-i wt0' && exit 0
 
 logger -t netbird "firewall rules are missing after a firewall restart, restarting NetBird"
 /etc/init.d/netbird restart >/dev/null 2>&1 &

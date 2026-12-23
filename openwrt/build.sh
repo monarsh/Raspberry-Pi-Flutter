@@ -3,6 +3,8 @@
 #
 #   ./build.sh                       all architectures
 #   ./build.sh mipsel_24kc x86_64    only these OpenWrt architectures
+#   ./build.sh --no-kmod aarch64_cortex-a53 aarch64_generic
+#                                    for custom firmware (NanoPi R2S): no kernel module dependencies
 #
 # The Go compiler of the 19.07 SDK (1.13) is too old for NetBird. The client is a
 # static Go program, so this script uses the Go of the host and packs the ipk files itself.
@@ -10,7 +12,7 @@ set -euo pipefail
 
 VERSION=0.85.2
 SUM=h1:kbiQ85i7wPIbWm3FqvpRTrZfhL0JVSGP3cKl6D9Ivi0=
-RELEASE=1
+RELEASE=2
 export SOURCE_DATE_EPOCH=1797514812
 
 cd "$(dirname "$0")"
@@ -32,6 +34,15 @@ GOARCH=mips,GOMIPS=softfloat|mips_24kc mips_mips32
 GOARCH=mipsle,GOMIPS=softfloat|mipsel_24kc mipsel_24kc_24kf mipsel_74kc mipsel_mips32
 GOARCH=mips64,GOMIPS64=softfloat|mips64_octeonplus
 "
+
+DEPENDS="ca-bundle, jsonfilter"
+SUFFIX=
+if [ "${1:-}" = --no-kmod ]; then
+	shift
+	SUFFIX=_no-kmod
+else
+	DEPENDS+=", kmod-wireguard, kmod-ipt-ipset, kmod-ipt-nat6, iptables-mod-extra, iptables-mod-conntrack-extra"
+fi
 
 known=$(cut -s -d'|' -f2 <<<"$TARGETS" | tr '\n' ' ')
 for arch in "$@"; do
@@ -99,7 +110,7 @@ while IFS='|' read -r settings archs; do
 		control_dir "$dir" <<-EOF
 			Package: netbird
 			Version: $VERSION-$RELEASE
-			Depends: ca-bundle, jsonfilter, kmod-wireguard, kmod-ipt-ipset, kmod-ipt-nat6, iptables-mod-extra, iptables-mod-conntrack-extra
+			Depends: $DEPENDS
 			Section: net
 			Architecture: $arch
 			License: BSD-3-Clause
@@ -115,9 +126,9 @@ while IFS='|' read -r settings archs; do
 			exit 0
 		EOF
 		chmod 755 "$dir/control/postrm"
-		pack "$dir" "$OUT/netbird_$VERSION-${RELEASE}_$arch.ipk"
+		pack "$dir" "$OUT/netbird_$VERSION-${RELEASE}_${arch}${SUFFIX}.ipk"
 		rm -rf "$dir"
-		echo "Packed: netbird_$VERSION-${RELEASE}_$arch.ipk"
+		echo "Packed: netbird_$VERSION-${RELEASE}_${arch}${SUFFIX}.ipk"
 	done
 done <<<"$TARGETS"
 

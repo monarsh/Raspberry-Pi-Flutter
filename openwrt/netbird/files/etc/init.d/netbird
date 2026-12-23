@@ -6,6 +6,22 @@ USE_PROCD=1
 
 CTL=/usr/libexec/netbird/ctl
 
+# The kernel interface needs these netfilter parts for the access rules. Custom
+# firmware can lack them. Then NetBird does WireGuard and the rules in userspace.
+kernel_ready() {
+	local chain=netbird_probe rc=0
+
+	ip6tables -w -t nat -S >/dev/null 2>&1 || return 1
+	iptables -w -t mangle -N $chain 2>/dev/null
+	iptables -w -t mangle -A $chain -m addrtype --dst-type LOCAL -j CONNMARK --set-mark 1 2>/dev/null || rc=1
+	iptables -w -t mangle -F $chain 2>/dev/null
+	iptables -w -t mangle -X $chain 2>/dev/null
+	# This list also contains the parts that are built into the kernel.
+	grep -qx set /proc/net/ip_tables_matches 2>/dev/null || modprobe xt_set 2>/dev/null
+	grep -qx set /proc/net/ip_tables_matches 2>/dev/null || rc=1
+	return $rc
+}
+
 start_service() {
 	local enabled log_level
 
@@ -23,6 +39,10 @@ start_service() {
 	procd_set_param command /usr/bin/netbird service run --log-level "$log_level" --log-file console
 	procd_set_param env NB_STATE_DIR=/etc/netbird NB_DNS_STATE_FILE=/var/lib/netbird/state.json \
 		NB_DISABLE_SSH_CONFIG=1
+	if ! kernel_ready; then
+		logger -t netbird "netfilter modules are missing, using userspace WireGuard"
+		procd_append_param env NB_WG_KERNEL_DISABLED=true
+	fi
 	procd_set_param respawn 3600 10 0
 	procd_set_param stdout 1
 	procd_set_param stderr 1
