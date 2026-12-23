@@ -10,6 +10,7 @@
 # binary does not link against the target's musl.
 set -euo pipefail
 
+OPENWRT_VERSION=21.02
 NETBIRD_VERSION=${NETBIRD_VERSION:-0.85.2}
 NETBIRD_RELEASE=1
 LUCI_VERSION=1.0.0
@@ -19,7 +20,7 @@ JOBS=${JOBS:-2}                   # parallel compilations
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-out=${OUT:-$root/out/openwrt-21.02}
+out=${OUT:-$root/out/openwrt-$OPENWRT_VERSION}
 work=${WORK:-$root/work/netbird}
 
 # OpenWrt architecture -> Go target. The CPU features must not exceed the ones
@@ -96,7 +97,8 @@ epoch=${SOURCE_DATE_EPOCH:-$(git -C "$root" log -1 --format=%ct 2>/dev/null || e
 pack() { tar --format=gnu --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$epoch" -C "$1" -cf - "${@:2}" | gzip -n -9; }
 
 ipk() { # name version arch depends description data-dir control-dir
-	local tmp; tmp=$(mktemp -d "$work/ipk.XXXXXX")
+	local file="$out/$1_$2_openwrt-${OPENWRT_VERSION}_$3.ipk" tmp
+	tmp=$(mktemp -d "$work/ipk.XXXXXX")
 	mkdir "$tmp/control"
 	cp "$7"/* "$tmp/control/"
 	cat >"$tmp/control/control" <<-CONTROL
@@ -112,9 +114,9 @@ ipk() { # name version arch depends description data-dir control-dir
 	echo 2.0 >"$tmp/debian-binary"
 	pack "$tmp/control" . >"$tmp/control.tar.gz"
 	pack "$6" . >"$tmp/data.tar.gz"
-	pack "$tmp" ./debian-binary ./data.tar.gz ./control.tar.gz >"$out/$1_$2_$3.ipk"
+	pack "$tmp" ./debian-binary ./data.tar.gz ./control.tar.gz >"$file"
 	rm -rf "$tmp"
-	echo "$out/$1_$2_$3.ipk"
+	echo "$file"
 }
 
 data=$(mktemp -d "$work/data.XXXXXX")

@@ -17,7 +17,7 @@ openwrt/netbird/build.sh mipsel_24kc
 ```
 
 Without an argument, the script builds all 26 architectures. `--list` prints them.
-The packages go to `out/openwrt-21.02/`. `arc_*`, `powerpc_*` and `arm_fa526` are not possible, because Go does not support them.
+The packages go to `out/openwrt-21.02/`. The file names contain the OpenWrt version, for example `netbird_0.85.2-1_openwrt-21.02_mipsel_24kc.ipk`. `arc_*`, `powerpc_*` and `arm_fa526` are not possible, because Go does not support them.
 
 ## Requirements of the router
 
